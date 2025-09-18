@@ -22,7 +22,6 @@ function Login() {
     try {
       const res = await API.post("/users/login", formData)
       setMessage(res.data.message || "Login successful!")
-      // Save token and redirect to dashboard
       localStorage.setItem("token", res.data.token)
       navigate("/upload");
     } catch (err) {
