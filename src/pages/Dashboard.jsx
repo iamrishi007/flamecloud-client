@@ -1,31 +1,11 @@
 import { useState, useEffect } from "react";
-import {
-  FaShoppingCart,
-  FaBus,
-  FaUtensils,
-  FaHeartbeat,
-  FaQuestionCircle,
-  FaEdit,
-  FaTrash,
-  FaSyncAlt,
-} from "react-icons/fa";
-import { Doughnut } from "react-chartjs-2";
-import { Chart as ChartJS, ArcElement, Tooltip, Legend } from "chart.js";
+import { FaSyncAlt } from "react-icons/fa";
 import API from "../api/axios";
 import "../styles/dashboard.css";
+import SummaryCards from "../components/SummaryCards";
+import ExpenseCategoryGrid from "../components/ExpenseCategoryGrid";
+import TransactionsTable from "../components/TransactionsTable";
 
-ChartJS.register(ArcElement, Tooltip, Legend);
-
-// Icon mapping
-const categoryIcons = {
-  Shopping: <FaShoppingCart />,
-  Transport: <FaBus />,
-  Food: <FaUtensils />,
-  Health: <FaHeartbeat />,
-  Other: <FaQuestionCircle />,
-};
-
-// Category normalization
 const normalizeCategory = (cat) => {
   if (!cat) return "Other";
   const c = cat.toLowerCase();
@@ -36,111 +16,6 @@ const normalizeCategory = (cat) => {
   return "Other";
 };
 
-// --- SummaryCards ---
-const SummaryCards = ({ data }) => (
-  <div className="summary-cards">
-    {[
-      { title: "Total Income", value: `₹${data.totalIncome || 0}` },
-      { title: "Total Expenses", value: `₹${data.totalExpenses || 0}` },
-      { title: "Net Balance", value: `₹${data.netBalance || 0}` },
-    ].map((c) => (
-      <div key={c.title} className="card">
-        <p>{c.title}</p>
-        <p>{c.value}</p>
-      </div>
-    ))}
-  </div>
-);
-
-// --- ExpenseCategoryGrid ---
-const ExpenseCategoryGrid = ({ data = {} }) => {
-  const categories = ["Shopping", "Food", "Transport", "Health", "Other"];
-
-  const chartData = {
-    labels: categories,
-    datasets: [
-      {
-        data: categories.map((c) => data[c] || 0),
-        backgroundColor: ["#1e90ff", "#ff7f50", "#32cd32", "#ff69b4", "#d3d3d3"],
-        borderWidth: 1,
-      },
-    ],
-  };
-
-  return (
-    <div>
-      <div className="expense-category-grid">
-        {categories.map((cat) => (
-          <div key={cat} className="expense-card">
-            <div className="expense-icon">{categoryIcons[cat] || categoryIcons["Other"]}</div>
-            <div className="expense-info">
-              <p className="expense-title">{cat}</p>
-              <p className="expense-value">₹{data[cat] || 0}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="chart-card" style={{ maxWidth: "400px", margin: "0 auto" }}>
-        <Doughnut
-          data={chartData}
-          options={{
-            plugins: { legend: { position: "bottom" } },
-            maintainAspectRatio: false,
-          }}
-        />
-      </div>
-    </div>
-  );
-};
-
-// --- TransactionsTable ---
-const TransactionsTable = ({ transactions, onEdit, onDelete }) => (
-  <div className="table-card">
-    <table className="transactions-table">
-      <thead>
-        <tr>
-          <th>Date</th>
-          <th>Description</th>
-          <th>Category</th>
-          <th>Amount</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        {transactions.length ? (
-          transactions.map((tx) => (
-            <tr key={tx._id}>
-              <td>{new Date(tx.date).toLocaleDateString()}</td>
-              <td>{tx.description}</td>
-              <td>
-                <span className="category-tag">{normalizeCategory(tx.category)}</span>
-              </td>
-              <td className={tx.amount >= 0 ? "text-green-400" : "text-red-400"}>
-                {tx.amount >= 0 ? "+" : "-"}₹{Math.abs(tx.amount)}
-              </td>
-              <td className="row-actions">
-                <button className="icon-btn" title="Edit" onClick={() => onEdit(tx)}>
-                  <FaEdit />
-                </button>
-                <button className="icon-btn-red" title="Delete" onClick={() => onDelete(tx._id)}>
-                  <FaTrash />
-                </button>
-              </td>
-            </tr>
-          ))
-        ) : (
-          <tr>
-            <td colSpan={5} className="empty-state">
-              No transactions found
-            </td>
-          </tr>
-        )}
-      </tbody>
-    </table>
-  </div>
-);
-
-// --- Dashboard ---
 const Dashboard = () => {
   const [transactions, setTransactions] = useState([]);
   const [dashboardData, setDashboardData] = useState({
@@ -150,6 +25,10 @@ const Dashboard = () => {
     categoryBreakdown: {},
   });
   const [loading, setLoading] = useState(true);
+
+  // pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
 
   const fetchDashboardData = async () => {
     const token = localStorage.getItem("token");
@@ -164,6 +43,7 @@ const Dashboard = () => {
       const res = await API.get("/transactions", {
         headers: { Authorization: `Bearer ${token}` },
       });
+
       const txs = res.data.transactions || [];
       setTransactions(txs);
 
@@ -181,7 +61,6 @@ const Dashboard = () => {
       });
 
       const netBalance = totalIncome - totalExpenses;
-
       setDashboardData({ totalIncome, totalExpenses, netBalance, categoryBreakdown });
     } catch (err) {
       console.error(err);
@@ -199,10 +78,12 @@ const Dashboard = () => {
     const token = localStorage.getItem("token");
     if (!window.confirm("Delete this transaction?")) return;
     try {
-      await API.delete(`/transactions/${id}`, { headers: { Authorization: `Bearer ${token}` } });
-      fetchDashboardData(); // Refresh after deletion
+      await API.delete(`/transactions/${id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      fetchDashboardData();
     } catch (err) {
-      alert("Delete failed");
+      alert("Delete failed", err);
     }
   };
 
@@ -223,36 +104,118 @@ const Dashboard = () => {
         { description, amount, category, date },
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      fetchDashboardData(); // Refresh after edit
+      fetchDashboardData();
     } catch (err) {
-      alert("Update failed");
+      alert("Update failed", err);
     }
   };
 
   if (loading)
     return (
-      <div className="flex justify-center items-center h-64">
-        <div className="spinner"></div>
+      <div
+        style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          width: "100vw",
+          height: "100vh",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "center",
+          alignItems: "center",
+          background: "#black",
+          zIndex: 9999,
+        }}
+      >
+        <div
+          style={{
+            border: "5px solid #ccc",
+            borderTop: "5px solid #1e90ff",
+            borderRadius: "50%",
+            width: "50px",
+            height: "50px",
+            animation: "spin 1s linear infinite",
+          }}
+        ></div>
+        <p style={{ marginTop: "15px", color: "#1e90ff", fontFamily: "Inter, sans-serif" }}>
+          Loading Dashboard...
+        </p>
+        <style>
+          {`
+          @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+          }
+        `}
+        </style>
       </div>
     );
 
+
+  // --- pagination calculation ---
+  const totalPages = Math.ceil(transactions.length / itemsPerPage);
+  const indexOfLast = currentPage * itemsPerPage;
+  const indexOfFirst = indexOfLast - itemsPerPage;
+  const currentTransactions = transactions.slice(indexOfFirst, indexOfLast);
+
+  const handlePageChange = (pageNum) => setCurrentPage(pageNum);
+
   return (
     <div className="dashboard-container">
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+      <div className="flex justify-between items-center">
         <h1>Dashboard</h1>
-        <button 
-
-          className="icon-btn"
-          title="Refresh"
-          onClick={fetchDashboardData}
-          style={{width:"200px", display: "flex", alignItems: "center", gap: "1.3rem", }}
-        >
-          <FaSyncAlt /> Refresh
-        </button>
       </div>
+
       <SummaryCards data={dashboardData} />
       <ExpenseCategoryGrid data={dashboardData.categoryBreakdown} />
-      <TransactionsTable transactions={transactions} onEdit={handleEdit} onDelete={handleDelete} />
+
+      <button
+        className="icon-btn"
+        title="Refresh"
+        onClick={fetchDashboardData}
+        style={{
+          width: "200px",
+          display: "flex",
+          alignItems: "center",
+          gap: "1.3rem",
+          marginTop: "15px",
+          marginBottom: "15px",
+        }}
+      >
+        <FaSyncAlt />
+        Refresh
+      </button>
+
+      <TransactionsTable
+        transactions={currentTransactions}
+        onEdit={handleEdit}
+        onDelete={handleDelete}
+      />
+
+      {/* Pagination Controls */}
+      {/* Pagination Controls */}
+      {transactions.length > itemsPerPage && (
+        <div className="pagination-controls">
+          <button
+            onClick={() => handlePageChange(currentPage - 1)}
+            disabled={currentPage === 1}
+          >
+            Prev
+          </button>
+
+          <span className="page-indicator">
+            {currentPage}
+          </span>
+
+          <button
+            onClick={() => handlePageChange(currentPage + 1)}
+            disabled={currentPage === totalPages}
+          >
+            Next
+          </button>
+        </div>
+      )}
+
     </div>
   );
 };

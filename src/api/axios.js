@@ -1,4 +1,3 @@
-// src/api/axios.js
 import axios from "axios";
 
 const BASE = "https://flamecloud-server.onrender.com/api";

@@ -21,6 +21,7 @@ function Register() {
       const res = await API.post("/users/register", formData);
       setMessage(res.data.message || "Registration successful!");
       navigate("/login");
+      localStorage.setItem(formData)
     } catch (err) {
       setMessage(err.response?.data?.message || "Registration failed");
     } finally {

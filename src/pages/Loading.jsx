@@ -4,7 +4,7 @@ const Loading = ({ message = "Please wait..." }) => (
   <div style={{
     display: "flex", flexDirection: "column",
     justifyContent: "center", alignItems: "center",
-    height: "100vh", color: "#1e90ff", fontFamily: "Inter, sans-serif"
+    height: "100%", color: "#1e90ff", fontFamily: "Inter, sans-serif"
   }}>
     <div style={{
       border: "4px solid #2d2d2d",
